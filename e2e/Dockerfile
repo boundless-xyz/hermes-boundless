@@ -12,4 +12,8 @@ RUN curl -fsSL "https://raw.githubusercontent.com/NousResearch/hermes-agent/$HER
       [ -x "$c" ] && ln -sf "$c" /usr/local/bin/hermes && break; done \
  && hermes pm repair && hermes --version
 COPY test.sh /e2e/test.sh
+# Hermes refuses to start its gateway as root in a container: run everything as a plain user, like a real install.
+RUN useradd -m -u 1000 hermes && chown -R hermes:hermes "$HERMES_HOME" /opt/hermes
+USER hermes
+WORKDIR /home/hermes
 ENTRYPOINT ["/e2e/test.sh"]
