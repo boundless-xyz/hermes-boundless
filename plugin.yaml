@@ -1,0 +1,5 @@
+name: boundless
+kind: model-provider
+version: 0.1.0
+description: Boundless inference with a live model list and context windows from the public catalog
+author: Boundless
