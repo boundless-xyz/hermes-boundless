@@ -10,11 +10,60 @@ import json
 import urllib.request
 from typing import Any, Callable
 
-PROVIDER_ID = "boundless"
-KEY_ENV = "BOUNDLESS_API_KEY"
-BASE_URL_ENV = "BOUNDLESS_BASE_URL"
-DEFAULT_BASE_URL = "https://api.inference.boundless.network/v1"
-DEFAULT_CONSOLE = "https://inference.boundless.network"
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Region:
+    provider_id: str
+    display_name: str
+    description: str
+    base_url: str
+    console_url: str
+    key_env: str
+    base_url_env: str
+    console_env: str
+    aliases: tuple
+    models_dev_id: str
+    fallback_models: tuple
+    picker_after: str = ""
+
+
+US = Region(
+    provider_id="boundless",
+    display_name="Boundless (US)",
+    description="Boundless inference, US region: open and frontier models, live model list",
+    base_url="https://api.inference.boundless.network/v1",
+    console_url="https://inference.boundless.network",
+    key_env="BOUNDLESS_API_KEY",
+    base_url_env="BOUNDLESS_BASE_URL",
+    console_env="BOUNDLESS_CONSOLE",
+    aliases=("boundless-us", "boundless-ai", "boundless-inference"),
+    models_dev_id="boundless",
+    fallback_models=("qwen/qwen4-35b-a3b", "deepseek/deepseek-v4.1-flash-1214", "z-ai/glm-5.3"),
+)
+EU = Region(
+    provider_id="boundless-eu",
+    display_name="Boundless (EU)",
+    description="Boundless inference, EU region (data stays in the EU): live model list",
+    base_url="https://api.eu.inference.boundless.network/v1",
+    console_url="https://eu.inference.boundless.network",
+    key_env="BOUNDLESS_EU_API_KEY",
+    base_url_env="BOUNDLESS_EU_BASE_URL",
+    console_env="BOUNDLESS_EU_CONSOLE",
+    aliases=("boundless-europe",),
+    models_dev_id="",
+    fallback_models=("deepseek/deepseek-v4.1-flash-1017",),
+    picker_after="boundless",
+)
+REGIONS = (US, EU)
+
+# Back-compatible names for the US region.
+PROVIDER_ID = US.provider_id
+KEY_ENV = US.key_env
+BASE_URL_ENV = US.base_url_env
+DEFAULT_BASE_URL = US.base_url
+DEFAULT_CONSOLE = US.console_url
 UNKNOWN_CONTEXT_TOKENS = 131_072
 
 # Renamed catalog ids, and the id a key granted before the rename still lists.

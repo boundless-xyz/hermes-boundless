@@ -1,0 +1,52 @@
+# Real end-to-end test against the Boundless gateway, with a key. The key is a secret of the `e2e` and `e2e-main`
+# environments only, never a repository secret, so ordinary PR runs (and forks) can never read it.
+#   - push to main: runs on its own (environment e2e-main, deployable from main only).
+#   - a PR: runs only after a maintainer adds the `run-e2e` label AND approves the `e2e` environment run.
+#     The PR's code receives the key, so read the diff first. The label is removed after each run, so new commits
+#     need a new label (and a new approval).
+#   - workflow_dispatch: a maintainer runs it by hand on a branch of this repo.
+name: e2e
+on:
+  push:
+    branches: [main]
+  pull_request_target:
+    types: [labeled]
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  e2e:
+    if: github.event_name != 'pull_request_target' || github.event.label.name == 'run-e2e'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ github.event_name == 'push' && 'e2e-main' || 'e2e' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # On a PR, test the exact commit that was labelled, never a later push.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Build Hermes image
+        run: docker build -t hermes-boundless-e2e e2e
+      - name: Run e2e
+        env:
+          BOUNDLESS_API_KEY: ${{ secrets.BOUNDLESS_API_KEY }}
+          BOUNDLESS_EU_API_KEY: ${{ secrets.BOUNDLESS_EU_API_KEY }}
+        run: |
+          test -n "$BOUNDLESS_API_KEY" || { echo "::error::BOUNDLESS_API_KEY is not set in this environment"; exit 1; }
+          docker run --rm -v "$PWD":/plugin:ro -e BOUNDLESS_API_KEY -e BOUNDLESS_EU_API_KEY hermes-boundless-e2e
+  unlabel:
+    # Drop the label so a new commit cannot reuse an old approval.
+    if: always() && github.event_name == 'pull_request_target' && github.event.label.name == 'run-e2e'
+    needs: e2e
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr edit ${{ github.event.pull_request.number }} -R ${{ github.repository }} --remove-label run-e2e
