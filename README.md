@@ -45,6 +45,15 @@ made by Hermes itself. Hermes's model picker has no price field; prices are on t
   It runs `hermes plugins validate` (the catalog admission gate), installs the plugin from git, checks the provider and
   the live model list, and with a key runs a real chat with a terminal tool call.
 
+## CI
+
+- `test`: unit tests on every PR and push. No secrets.
+- `e2e`: the container e2e with a real key. The key is a secret of two environments, never of the repository, so PR
+  runs and forks cannot read it. It runs by itself on pushes to `main`. On a PR it runs only when a maintainer adds the
+  `run-e2e` label and then approves the `e2e` environment run. The PR's code receives the key, so read the diff before
+  labelling. The label is removed after each run, so every new commit needs a new label and approval.
+- PR runs from external contributors wait for a maintainer's approval before any workflow starts.
+
 ## License
 
 MIT
