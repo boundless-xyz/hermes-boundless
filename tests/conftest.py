@@ -25,6 +25,8 @@ class ProviderProfile:
     models_dev_id: str = ""
     fallback_models: tuple = ()
     default_headers: dict = field(default_factory=dict)
+    picker_group: tuple = ()
+    picker_after: str = ""
 
 
 providers = types.ModuleType("providers")

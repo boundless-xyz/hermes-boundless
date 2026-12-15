@@ -53,3 +53,18 @@ def test_profile_registers_with_boundless_endpoint_and_key_env():
     assert profile.base_url == "https://api.inference.boundless.network/v1"
     assert profile.env_vars[0] == "BOUNDLESS_API_KEY"
     assert profile.api_mode == "chat_completions"
+
+
+def test_eu_region_registers_its_own_endpoint_key_and_catalog(monkeypatch):
+    import pathlib
+    import runpy
+
+    runpy.run_path(str(pathlib.Path(bl.__file__).with_name("__init__.py")), run_name="boundless_plugin")
+    us, eu = providers.REGISTRY["boundless"], providers.REGISTRY["boundless-eu"]
+    assert eu.base_url == "https://api.eu.inference.boundless.network/v1"
+    assert eu.env_vars[0] == "BOUNDLESS_EU_API_KEY"
+    assert eu.picker_group == us.picker_group and eu.picker_after == "boundless"
+    seen = []
+    monkeypatch.setattr(bl, "fetch_catalog", lambda url, timeout=5.0: seen.append(url) or [{"id": "m", "contextTokens": 7}])
+    assert eu.live_context_length("m") == 7 and us.live_context_length("m") == 7
+    assert seen == ["https://eu.inference.boundless.network", "https://inference.boundless.network"]

@@ -8,13 +8,26 @@ retires show up on Hermes's next catalog refresh, with no config change. Standar
 
 ```bash
 hermes plugins install boundless-xyz/hermes-boundless --enable
-echo 'BOUNDLESS_API_KEY=YOUR_API_KEY' >> ~/.hermes/.env
-hermes model   # pick Boundless
+hermes model   # pick Boundless (US) or Boundless (EU)
 ```
 
-Create a key in the [Boundless console](https://inference.boundless.network). Provider id `boundless` (aliases
-`boundless-ai`, `boundless-inference`), base URL `https://api.inference.boundless.network/v1` (override with
-`BOUNDLESS_BASE_URL`), OpenAI chat completions format. One-off use: `hermes chat --provider boundless -m <model id>`.
+Boundless has two regions, and a key belongs to one of them. Hermes shows both in the provider picker; pick the one
+your key comes from, or set its key yourself:
+
+| Region | Provider id | Base URL | Key | Console (create the key here) |
+| --- | --- | --- | --- | --- |
+| US | `boundless` | `https://api.inference.boundless.network/v1` | `BOUNDLESS_API_KEY` | [inference.boundless.network](https://inference.boundless.network) |
+| EU | `boundless-eu` | `https://api.eu.inference.boundless.network/v1` | `BOUNDLESS_EU_API_KEY` | [eu.inference.boundless.network](https://eu.inference.boundless.network) |
+
+```bash
+echo 'BOUNDLESS_API_KEY=YOUR_API_KEY' >> ~/.hermes/.env        # US
+echo 'BOUNDLESS_EU_API_KEY=YOUR_API_KEY' >> ~/.hermes/.env     # EU
+```
+
+Both use the OpenAI chat completions format. One-off use: `hermes chat --provider boundless-eu -m <model id>`.
+Overrides: `BOUNDLESS_BASE_URL` / `BOUNDLESS_EU_BASE_URL` for the gateway, `BOUNDLESS_CONSOLE` /
+`BOUNDLESS_EU_CONSOLE` for the catalog host. Aliases: `boundless-us`, `boundless-ai`, `boundless-inference` (US),
+`boundless-europe` (EU).
 
 ## How the model list is built
 
@@ -22,12 +35,12 @@ Create a key in the [Boundless console](https://inference.boundless.network). Pr
   models stay out.
 - Without a key, or with one the gateway rejects: the public catalog's serving models.
 - Both unreachable: Hermes uses a short built-in fallback list.
-- Context windows come from the same catalog, cached for an hour. `BOUNDLESS_CONSOLE` overrides the catalog host.
+- Each region reads its own catalog; context windows come from it too, cached for an hour.
 
 ## What it does on your machine
 
-The plugin reads no files, runs no commands and makes two kinds of network call: `GET /api/catalog` on
-inference.boundless.network (public, no key) and `GET /v1/models` on the gateway with your key. Inference requests are
+The plugin reads no files, runs no commands and makes two kinds of network call: `GET /api/catalog` on the
+region's console (public, no key) and `GET /v1/models` on the gateway with your key. Inference requests are
 made by Hermes itself. Hermes's model picker has no price field; prices are on the
 [models page](https://inference.boundless.network/models).
 
@@ -39,7 +52,7 @@ made by Hermes itself. Hermes's model picker has no price field; prices are on t
   ```bash
   docker build -t hermes-boundless-e2e e2e
   docker run --rm -v "$PWD":/plugin:ro hermes-boundless-e2e                         # no key: checks 1-3
-  docker run --rm -v "$PWD":/plugin:ro --env-file key.env hermes-boundless-e2e      # key.env: BOUNDLESS_API_KEY=...
+  docker run --rm -v "$PWD":/plugin:ro --env-file key.env hermes-boundless-e2e      # key.env: BOUNDLESS_API_KEY=... and/or BOUNDLESS_EU_API_KEY=...
   ```
 
   It runs `hermes plugins validate` (the catalog admission gate), installs the plugin from git, checks the provider and

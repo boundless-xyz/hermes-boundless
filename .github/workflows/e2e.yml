@@ -35,9 +35,10 @@ jobs:
       - name: Run e2e
         env:
           BOUNDLESS_API_KEY: ${{ secrets.BOUNDLESS_API_KEY }}
+          BOUNDLESS_EU_API_KEY: ${{ secrets.BOUNDLESS_EU_API_KEY }}
         run: |
           test -n "$BOUNDLESS_API_KEY" || { echo "::error::BOUNDLESS_API_KEY is not set in this environment"; exit 1; }
-          docker run --rm -v "$PWD":/plugin:ro -e BOUNDLESS_API_KEY hermes-boundless-e2e
+          docker run --rm -v "$PWD":/plugin:ro -e BOUNDLESS_API_KEY -e BOUNDLESS_EU_API_KEY hermes-boundless-e2e
   unlabel:
     # Drop the label so a new commit cannot reuse an old approval.
     if: always() && github.event_name == 'pull_request_target' && github.event.label.name == 'run-e2e'

@@ -5,7 +5,7 @@
 set -uo pipefail
 fail=0
 step(){ echo; echo "=== $*"; }
-redact(){ if [ -n "${BOUNDLESS_API_KEY:-}" ]; then sed "s/${BOUNDLESS_API_KEY}/***/g"; else cat; fi; }
+redact(){ local s=cat; for k in "${BOUNDLESS_API_KEY:-}" "${BOUNDLESS_EU_API_KEY:-}"; do [ -n "$k" ] && s="$s | sed s/$k/***/g"; done; eval "$s"; }
 hermes --version 2>&1 | head -1
 
 step "1 hermes plugins validate"
@@ -26,28 +26,33 @@ sys.path.insert(0, "/opt/hermes")
 from hermes_cli.plugins import discover_plugins
 discover_plugins()
 from providers import get_provider_profile
-p = get_provider_profile("boundless")
-assert p is not None, "provider boundless not registered"
-print("profile:", p.name, p.base_url, p.api_mode)
-nokey = p.fetch_models(api_key=None) or []
-print("models without a key:", len(nokey))
-assert nokey, "empty list without a key"
-key = os.environ.get("BOUNDLESS_API_KEY")
-if key:
-    ids = p.fetch_models(api_key=key) or []
-    print("models for this key:", len(ids))
-    assert ids, "empty list with a key"
-    print("context window of", ids[0], "=", p.live_context_length(ids[0], api_key=key))
+for name, key_env in (("boundless", "BOUNDLESS_API_KEY"), ("boundless-eu", "BOUNDLESS_EU_API_KEY")):
+    p = get_provider_profile(name)
+    assert p is not None, f"provider {name} not registered"
+    print(name, "->", p.display_name, p.base_url, p.api_mode)
+    nokey = p.fetch_models(api_key=None) or []
+    print("  models without a key:", len(nokey))
+    assert nokey, f"{name}: empty list without a key"
+    key = os.environ.get(key_env)
+    if key:
+        ids = p.fetch_models(api_key=key) or []
+        print("  models for this key:", len(ids))
+        assert ids, f"{name}: empty list with a key"
+        print("  context window of", ids[0], "=", p.live_context_length(ids[0], api_key=key))
 print("PASS")
 PY
 
 step "4 real chat + terminal tool call"
-if [ -z "${BOUNDLESS_API_KEY:-}" ]; then echo "SKIP (no BOUNDLESS_API_KEY)"; else
-  for M in ${E2E_MODELS:-deepseek/deepseek-v4.1-flash-1214 z-ai/glm-5.3-flash}; do
-    out=$(cd /tmp && timeout 300 hermes chat --provider boundless -m "$M" -t terminal --yolo --oneshot \
-      -q "Use the terminal tool to run printf 'boundless-%s' ready, then report the output." 2>&1)
-    if echo "$out" | grep -q 'boundless-ready'; then echo "PASS $M"; else echo "FAIL $M"; echo "$out" | redact | tail -5; fail=1; fi
-  done
-fi
+chat(){ # provider model
+  out=$(cd /tmp && timeout 300 hermes chat --provider "$1" -m "$2" -t terminal --yolo --oneshot \
+    -q "Use the terminal tool to run printf 'boundless-%s' ready, then report the output." 2>&1)
+  if echo "$out" | grep -q 'boundless-ready'; then echo "PASS $1 $2"; else echo "FAIL $1 $2"; echo "$out" | redact | tail -5; fail=1; fi
+}
+if [ -n "${BOUNDLESS_API_KEY:-}" ]; then
+  for M in ${E2E_MODELS:-deepseek/deepseek-v4.1-flash-1214 z-ai/glm-5.3-flash}; do chat boundless "$M"; done
+else echo "SKIP US (no BOUNDLESS_API_KEY)"; fi
+if [ -n "${BOUNDLESS_EU_API_KEY:-}" ]; then
+  for M in ${E2E_EU_MODELS:-deepseek/deepseek-v4.1-flash-1017}; do chat boundless-eu "$M"; done
+else echo "SKIP EU (no BOUNDLESS_EU_API_KEY)"; fi
 echo; [ $fail = 0 ] && echo "ALL PASS" || echo "SOME CHECKS FAILED"
 exit $fail
